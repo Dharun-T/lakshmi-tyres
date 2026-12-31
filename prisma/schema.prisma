@@ -1,0 +1,223 @@
+// Prisma schema for local SQLite development
+// For production PostgreSQL (Render / Railway), use prisma/schema.postgres.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  firebaseUid  String?   @unique
+  name         String
+  phone        String    @unique
+  email        String?   @unique
+  passwordHash String?
+  role         String    @default("CUSTOMER")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  orders       Order[]
+  addresses    Address[]
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("SUPER_ADMIN")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  nameEn      String
+  nameTa      String
+  description String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
+model Brand {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String    @unique
+  country     String?
+  description String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
+model Product {
+  id             String      @id @default(cuid())
+  sku            String      @unique
+  model          String
+  descriptionEn  String
+  descriptionTa  String
+  vehicleType    String      // CAR, BIKE, SUV, TRUCK, BUS, COMMERCIAL
+  tubeType       String      // TUBELESS, TUBE
+  tyreSize       String      // e.g. 205/55 R16
+  width          Int         // e.g. 205
+  aspectRatio    Int         // e.g. 55
+  rimDiameter    Int         // e.g. 16
+  loadIndex      String?
+  speedRating    String?
+  warranty       String
+  price          Float
+  discountPct    Float       @default(0)
+  stockQty       Int         @default(0)
+  imageUrl       String
+  isFeatured     Boolean     @default(false)
+  isLatest       Boolean     @default(false)
+  isSample       Boolean     @default(true)
+  active         Boolean     @default(true)
+  specifications String      @default("{}")
+  brandId        String
+  brand          Brand       @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  categoryId     String
+  category       Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  orderItems     OrderItem[]
+  reviews        Review[]
+  enquiries      Enquiry[]
+}
+
+model OfferBanner {
+  id            String   @id @default(cuid())
+  titleEn       String
+  titleTa       String
+  subtitleEn    String
+  subtitleTa    String
+  discountLabel String?
+  ctaLabelEn    String   @default("Explore Offers")
+  ctaLabelTa    String   @default("சலுகைகளை காண்க")
+  ctaTarget     String   @default("catalog")
+  active        Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  fulfillmentType String      // DELIVERY, SHOP_PICKUP
+  paymentMethod   String      // COD, PAY_AT_SHOP
+  shippingAddress String?
+  notes           String?
+  subtotal        Float
+  discountTotal   Float       @default(0)
+  grandTotal      Float
+  status          String      @default("PENDING") // PENDING, CONFIRMED, READY_FOR_PICKUP, OUT_FOR_DELIVERY, COMPLETED, CANCELLED
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+}
+
+model OrderItem {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  titleSnapshot String
+  brandSnapshot String
+  sizeSnapshot  String
+  unitPrice     Float
+  discountPct   Float    @default(0)
+  quantity      Int
+  lineTotal     Float
+}
+
+model Service {
+  id            String           @id @default(cuid())
+  slug          String           @unique
+  nameEn        String
+  nameTa        String
+  descriptionEn String
+  descriptionTa String
+  durationMins  Int              @default(30)
+  startingPrice Float            @default(0)
+  highlightsEn  String           @default("[]")
+  highlightsTa  String           @default("[]")
+  active        Boolean          @default(true)
+  sortOrder     Int              @default(0)
+  bookings      ServiceBooking[]
+}
+
+model ServiceBooking {
+  id             String   @id @default(cuid())
+  bookingCode    String   @unique
+  customerName   String
+  phone          String
+  vehicleType    String
+  registrationNo String
+  serviceId      String
+  service        Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  preferredDate  String
+  preferredTime  String
+  notes          String?
+  status         String   @default("REQUESTED") // REQUESTED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Enquiry {
+  id           String   @id @default(cuid())
+  customerName String
+  phone        String
+  email        String?
+  productId    String?
+  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  subject      String
+  message      String
+  status       String   @default("NEW") // NEW, CONTACTED, RESOLVED
+  adminNotes   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorName String
+  rating     Int
+  comment    String
+  isSample   Boolean  @default(false)
+  approved   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  fullName  String
+  phone     String
+  line1     String
+  line2     String?
+  city      String
+  district  String
+  state     String   @default("Tamil Nadu")
+  pincode   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
