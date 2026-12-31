@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { spawn } from 'node:child_process';
 import fs from 'fs';
 import path from 'path';
 import express from 'express';
@@ -16,7 +17,32 @@ import { resolveSafeUploadPath } from './server/uploads.ts';
 const PORT = Number(process.env.PORT ?? 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
+function openBrowser(url: string) {
+  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
+  const browser = spawn(command, args, { detached: true, stdio: 'ignore' });
+  browser.on('error', () => {});
+  browser.unref();
+}
+
+async function isLakshmiTyresAlreadyRunning(): Promise<boolean> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${PORT}`, { signal: AbortSignal.timeout(1000) });
+    const html = await response.text();
+    return response.ok && html.includes('LAKSHMI TYRES');
+  } catch {
+    return false;
+  }
+}
+
 async function startServer() {
+  const url = `http://localhost:${PORT}`;
+  if (!isProduction && await isLakshmiTyresAlreadyRunning()) {
+    console.log(`LAKSHMI TYRES is already running at ${url}; opening it in your browser.`);
+    openBrowser(url);
+    return;
+  }
+
   const app = express();
   app.set('trust proxy', 1);
 
@@ -96,7 +122,10 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`LAKSHMI TYRES server running on http://0.0.0.0:${PORT}`);
+    console.log(`LAKSHMI TYRES server running at ${url}`);
+    if (!isProduction) {
+      openBrowser(url);
+    }
   });
 }
 
